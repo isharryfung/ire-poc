@@ -171,8 +171,17 @@ bash scripts/prepare_alumni_uat.sh --all "$HOME/ire-uat/ADMS_alumni_csv-1.csv" "
 ```
 
 Both modes set `source_system` to `ALUMNI`, map `Student ID` to both `source_pk`
-and `student_id`, and retain only first name, gender, and contact number as
-additional fields. The script does not upload or import anything.
+and `student_id`, and map first name, gender, and contact number to IRE
+identity fields. Other ADMS columns are retained as source data, except that
+`Mailing Address 1` through `Mailing Address 4` are replaced by a single
+`Mailing Address` column that joins nonblank parts in order. This column
+is kept in the source payload, not mapped to IRE's matching field `address`.
+
+`Chinese Name` is copied as exported, without normalization. If the CSV
+already contains `?` in place of Chinese characters, conversion cannot
+recover them. To retain the original characters, export a fresh CSV UTF-8
+from the original workbook in an authorized local environment and use it as
+the input. The script does not upload or import anything.
 
 Keep the source file, converted file, and run storage outside the repository.
 For a full run, use the CLI rather than a browser request. Replace `run.XXXXXX`
