@@ -154,6 +154,30 @@ source_system,source_pk,emplid,first_name,last_name,email,phone,date_of_birth
 SIS,SIS-10001,100001,Siu Mei,Chan,smchan@example.edu,8567-4123,1985-05-20
 ```
 
+### Prepare an ADMS alumni CSV for local UAT
+
+From the repository root, using Bash (Git Bash on Windows) and Python 3.12+:
+
+```bash
+bash scripts/prepare_alumni_uat.sh "$HOME/ire-uat/ADMS_alumni_csv-1.csv" "$HOME/ire-uat"
+```
+
+The script converts up to the first 100 records from UTF-8 or Windows-1252 into
+a UTF-8 `alumni-100.csv`. It sets `source_system` to `ALUMNI`, maps `Student ID`
+to both `source_pk` and `student_id`, and retains only first name, gender, and
+contact number as additional fields. It does not upload or import anything.
+
+Keep the source file, converted file, and run storage outside the repository.
+Use only synthetic data for public demos; for approved local UAT, launch the app
+on `127.0.0.1` with `--root` set to the storage path printed by the script:
+
+```bash
+python -m ire web --host 127.0.0.1 --port 8000 --config-dir config \
+  --root "/path/to/ire-uat/run.XXXXXX/storage"
+```
+
+Upload the converted file at `http://127.0.0.1:8000/identities/batch`.
+
 ## Isolated demo storage and reset
 Use a dedicated root such as `data/demo-run` or a temporary directory for tests and demos.
 
