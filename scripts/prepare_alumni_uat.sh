@@ -1,27 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+usage() {
+    printf 'Usage: bash %s [--all] INPUT.csv UAT_DIRECTORY\n' "$0"
+}
+
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    printf 'Usage: bash %s INPUT.csv UAT_DIRECTORY\n' "$0"
+    usage
     exit 0
 fi
+mode=sample
+if [[ ${1:-} == --all ]]; then
+    mode=all
+    shift
+fi
 if [[ $# -ne 2 ]]; then
-    printf 'Usage: bash %s INPUT.csv UAT_DIRECTORY\n' "$0" >&2
+    usage >&2
     exit 2
 fi
 
 umask 077
 repo_root=$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
-python - "$1" "$2" "$repo_root" <<'PY'
+python - "$1" "$2" "$repo_root" "$mode" <<'PY'
 import csv
 import sys
+from io import StringIO
 from itertools import islice
 from pathlib import Path
 from tempfile import mkdtemp
 
 
 def main():
-    source, uat_dir, repo = (Path(arg).resolve() for arg in sys.argv[1:])
+    source, uat_dir, repo = (Path(arg).resolve() for arg in sys.argv[1:4])
+    full_export = sys.argv[4] == "all"
     if source.is_relative_to(repo) or uat_dir.is_relative_to(repo):
         raise ValueError("Keep both the input and UAT directory outside the IRE repository.")
 
@@ -36,8 +47,6 @@ def main():
     except UnicodeDecodeError:
         text = content.decode("cp1252")
 
-    from io import StringIO
-
     rows = csv.DictReader(StringIO(text, newline=""), strict=True)
     headers = rows.fieldnames or []
     missing = required.difference(headers)
@@ -45,7 +54,7 @@ def main():
         raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}.")
     if len(headers) != len(set(headers)):
         raise ValueError("CSV contains duplicate column headers.")
-    for row in islice(rows, 100):
+    for row in rows if full_export else islice(rows, 100):
         if None in row or any(value is None for value in row.values()):
             raise ValueError(f"CSV line {rows.line_num} does not match the header width.")
         key = row["Student ID"].strip()
@@ -58,12 +67,12 @@ def main():
 
     uat_dir.mkdir(parents=True, exist_ok=True)
     run_dir = Path(mkdtemp(prefix="run.", dir=uat_dir))
-    output = run_dir / "alumni-100.csv"
+    output = run_dir / ("alumni-all.csv" if full_export else "alumni-100.csv")
     with output.open("x", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["source_system", "source_pk", "student_id", *mapping])
         writer.writerows(records)
-    print(f"Upload file ({len(records)} records): {output}")
+    print(f"IRE input file ({len(records)} records): {output}")
     print(f"Pass this directory to IRE's --root: {run_dir / 'storage'}")
 
 

@@ -162,21 +162,43 @@ From the repository root, using Bash (Git Bash on Windows) and Python 3.12+:
 bash scripts/prepare_alumni_uat.sh "$HOME/ire-uat/ADMS_alumni_csv-1.csv" "$HOME/ire-uat"
 ```
 
-The script converts up to the first 100 records from UTF-8 or Windows-1252 into
-a UTF-8 `alumni-100.csv`. It sets `source_system` to `ALUMNI`, maps `Student ID`
-to both `source_pk` and `student_id`, and retains only first name, gender, and
-contact number as additional fields. It does not upload or import anything.
+The script converts UTF-8 or Windows-1252 input to UTF-8. By default it writes
+up to 100 records to `alumni-100.csv`. To convert every record to
+`alumni-all.csv`, run:
+
+```bash
+bash scripts/prepare_alumni_uat.sh --all "$HOME/ire-uat/ADMS_alumni_csv-1.csv" "$HOME/ire-uat"
+```
+
+Both modes set `source_system` to `ALUMNI`, map `Student ID` to both `source_pk`
+and `student_id`, and retain only first name, gender, and contact number as
+additional fields. The script does not upload or import anything.
 
 Keep the source file, converted file, and run storage outside the repository.
-Use only synthetic data for public demos; for approved local UAT, launch the app
-on `127.0.0.1` with `--root` set to the storage path printed by the script:
+For a full run, use the CLI rather than a browser request. Replace `run.XXXXXX`
+with the actual directory printed by the script:
+
+```bash
+RUN="$HOME/ire-uat/run.XXXXXX"
+umask 077
+python -m ire batch --config-dir config --root "$RUN/storage" \
+  --input "$RUN/alumni-all.csv" --output "$RUN/results.json"
+```
+
+Full matching can take substantially longer than conversion: the POC uses
+JSON/JSONL files and repeatedly reads growing state. The CLI writes the results
+file at the end; leave it running and keep that file outside the repository too.
+
+Use only synthetic data for public demos. To inspect an approved local UAT run
+after the CLI finishes, launch the app on `127.0.0.1` with the same storage path:
 
 ```bash
 python -m ire web --host 127.0.0.1 --port 8000 --config-dir config \
   --root "/path/to/ire-uat/run.XXXXXX/storage"
 ```
 
-Upload the converted file at `http://127.0.0.1:8000/identities/batch`.
+For a small browser-based test instead of the CLI, upload the converted sample
+at `http://127.0.0.1:8000/identities/batch`.
 
 ## Isolated demo storage and reset
 Use a dedicated root such as `data/demo-run` or a temporary directory for tests and demos.
